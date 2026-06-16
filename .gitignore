@@ -1,0 +1,7 @@
+# Docker volumes and data
+docker/postgres_data/
+docker/dhis2_home/
+docker/logs/
+
+# Environment files (contains passwords)
+docker/.env

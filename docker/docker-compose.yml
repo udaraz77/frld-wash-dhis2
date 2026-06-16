@@ -1,0 +1,53 @@
+services:
+
+  db:
+    image: postgis/postgis:15-3.3-alpine
+    container_name: frld_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DHIS2_DB_PASSWORD:-dhis_dev_pass}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dhis2:
+    image: dhis2/core:2.41.4
+    container_name: frld_dhis2
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DHIS2_DATABASE_HOST: db
+      DHIS2_DATABASE_PORT: 5432
+      DHIS2_DATABASE_NAME: dhis2
+      DHIS2_DATABASE_USERNAME: dhis
+      DHIS2_DATABASE_PASSWORD: ${DHIS2_DB_PASSWORD:-dhis_dev_pass}
+      JAVA_OPTS: >-
+        -Xms4g -Xmx8g
+        -Ddhis2.home=/opt/dhis2
+    volumes:
+      - ./dhis.conf:/opt/dhis2/dhis.conf:ro
+    ports:
+      - "8080:8080"
+
+  nginx:
+    image: nginx:stable-alpine
+    container_name: frld_nginx
+    restart: unless-stopped
+    depends_on:
+      - dhis2
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/dhis2.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  postgres_data:
